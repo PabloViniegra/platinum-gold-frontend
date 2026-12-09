@@ -1,9 +1,9 @@
 import type { Client } from "@libsql/client";
 
-import { adminEmptyResponse, adminJsonResponse } from "./admin-response";
-import { isAdminRequestAuthorized, requestHasSameOrigin } from "./auth";
+import { authorizeAdminPost, executeRequestDecision } from "./admin-decision";
+import { adminJsonResponse } from "./admin-response";
 import { sendDenialEmail, type EmailTransport, type MailboxConfig } from "./email";
-import { beginRequestDecision, markRequestDenied, releaseRequestDecision, REQUEST_STATUS } from "./repository";
+import { markRequestDenied, REQUEST_STATUS } from "./repository";
 
 export async function handleRequestDenial(
 	httpRequest: Request,
@@ -15,37 +15,19 @@ export async function handleRequestDenial(
 	nowMilliseconds: number,
 	mailbox: MailboxConfig,
 ): Promise<Response> {
-	if (!requestHasSameOrigin(httpRequest)) return adminJsonResponse("Request not allowed.", 403);
-	if (!isAdminRequestAuthorized(httpRequest, username, sessionSecret, nowMilliseconds)) {
-		return adminJsonResponse("Authentication required.", 401);
-	}
+	const unauthorized = authorizeAdminPost(httpRequest, username, sessionSecret, nowMilliseconds);
+	if (unauthorized) return unauthorized;
 	if (!requestId || requestId.length > 100) {
 		return adminJsonResponse("This request is no longer pending.", 409);
 	}
-
-	try {
-		const owner = crypto.randomUUID();
-		const pending = await beginRequestDecision(
-			client, requestId, REQUEST_STATUS.DENYING, null, owner, nowMilliseconds,
-		);
-		if (!pending) return adminJsonResponse("This request is no longer pending.", 409);
-		try {
-			const emailId = await sendDenialEmail(
-				transport,
-				pending.email,
-				pending.firstName,
-				pending.id,
-				mailbox,
-			);
-			if (!await markRequestDenied(client, pending.id, emailId, new Date(nowMilliseconds).toISOString())) {
-				return adminJsonResponse("This request is no longer pending.", 409);
-			}
-		} catch {
-			await releaseRequestDecision(client, requestId, REQUEST_STATUS.DENYING, owner);
-			throw new Error("Denial delivery failed.");
-		}
-		return adminEmptyResponse(204);
-	} catch {
-		return adminJsonResponse("Denial could not be completed. Try again.", 503);
-	}
+	return executeRequestDecision(
+		client,
+		requestId,
+		REQUEST_STATUS.DENYING,
+		null,
+		nowMilliseconds,
+		(pending) => sendDenialEmail(transport, pending.email, pending.firstName, pending.id, mailbox),
+		(id, emailId, deniedAt) => markRequestDenied(client, id, emailId, deniedAt),
+		"Denial could not be completed. Try again.",
+	);
 }

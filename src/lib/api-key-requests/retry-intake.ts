@@ -1,7 +1,7 @@
 import type { Client } from "@libsql/client";
 
+import { authorizeAdminPost } from "./admin-decision";
 import { adminHeaders, adminJsonResponse } from "./admin-response";
-import { isAdminRequestAuthorized, requestHasSameOrigin } from "./auth";
 import type { EmailTransport, MailboxConfig } from "./email";
 import {
 	claimIntakeDelivery,
@@ -21,10 +21,8 @@ export async function handleIntakeRetry(
 	nowMilliseconds: number,
 	mailbox: MailboxConfig,
 ): Promise<Response> {
-	if (!requestHasSameOrigin(httpRequest)) return adminJsonResponse("Request not allowed.", 403);
-	if (!isAdminRequestAuthorized(httpRequest, username, sessionSecret, nowMilliseconds)) {
-		return adminJsonResponse("Authentication required.", 401);
-	}
+	const unauthorized = authorizeAdminPost(httpRequest, username, sessionSecret, nowMilliseconds);
+	if (unauthorized) return unauthorized;
 	if (!requestId || requestId.length > 100) {
 		return adminJsonResponse("This request is no longer pending.", 409);
 	}

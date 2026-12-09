@@ -34,6 +34,9 @@ export function EmailLayout({ preview, children }: EmailLayoutProps) {
 	);
 }
 
+export const emailHeadingStyle = { fontSize: "28px", lineHeight: "34px", margin: "0 0 24px" };
+export const emailTextStyle = { fontSize: "16px", lineHeight: "26px", margin: "0 0 16px" };
+
 const bodyStyle = {
 	backgroundColor: "#191511",
 	color: "#2d241b",

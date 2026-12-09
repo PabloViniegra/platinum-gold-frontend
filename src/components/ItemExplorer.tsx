@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { type SubmitEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { bindDialogLightDismiss } from "../lib/dialog-light-dismiss";
 import {
 	clampExplorerPage,
 	contractRequestLine,
@@ -49,10 +50,6 @@ function filtersFromParams(params: URLSearchParams): Filters {
 	};
 }
 
-function initialParams(): URLSearchParams {
-	return readExplorerSearch(new URLSearchParams(window.location.search));
-}
-
 async function fetchItems(filters: Filters, page: number, signal: AbortSignal): Promise<ItemPage> {
 	const response = await fetch(requestPath(filters, page), { signal });
 	if (!response.ok) {
@@ -87,35 +84,6 @@ const ITEM_FIELDS = [
 	"imageUrl",
 	"description",
 ] as const satisfies ReadonlyArray<keyof Item>;
-
-function wireValue(value: string | number | null): string {
-	return value === null ? "null" : String(value);
-}
-
-function bindDialogLightDismiss(dialog: HTMLDialogElement): () => void {
-	if ("closedBy" in HTMLDialogElement.prototype) {
-		return () => {};
-	}
-
-	function onBackdropClick(event: MouseEvent): void {
-		if (event.target !== dialog) {
-			return;
-		}
-		const rect = dialog.getBoundingClientRect();
-		if (
-			rect.top <= event.clientY
-			&& event.clientY <= rect.top + rect.height
-			&& rect.left <= event.clientX
-			&& event.clientX <= rect.left + rect.width
-		) {
-			return;
-		}
-		dialog.close();
-	}
-
-	dialog.addEventListener("click", onBackdropClick);
-	return () => dialog.removeEventListener("click", onBackdropClick);
-}
 
 function ItemCard(item: Item) {
 	return (
@@ -155,7 +123,7 @@ function ItemDetail(item: Item) {
 					<div data-field={key} key={key}>
 						<dt>{key}</dt>
 						<dd>
-							{wireValue(item[key])}
+							{String(item[key])}
 							{key === "quality" && item.quality !== null && QualityPips(item.quality)}
 						</dd>
 					</div>
@@ -166,7 +134,7 @@ function ItemDetail(item: Item) {
 }
 
 function ItemExplorerContent() {
-	const startup = initialParams();
+	const startup = readExplorerSearch(new URLSearchParams(window.location.search));
 	const [filters, setFilters] = useState<Filters>(() => filtersFromParams(startup));
 	const [searchInput, setSearchInput] = useState(() => filtersFromParams(startup).search);
 	const [page, setPage] = useState(() => explorerPage(startup));
@@ -274,11 +242,6 @@ function ItemExplorerContent() {
 		applyFilters({ ...next, search: searchInput.trim() }, 0);
 	}
 
-	function submitFilters(event: SubmitEvent<HTMLFormElement>): void {
-		event.preventDefault();
-		commitSearch(searchInput);
-	}
-
 	function resetFilters(): void {
 		setSearchInput(EMPTY_FILTERS.search);
 		applyFilters(EMPTY_FILTERS, 0);
@@ -323,6 +286,25 @@ function ItemExplorerContent() {
 		goToPage(next);
 	}
 
+	function paginationStep(label: string, targetPage: number, disabled: boolean) {
+		if (disabled) return <span className="item-pagination-step" aria-disabled="true">{label}</span>;
+		return (
+			<a
+				className="item-pagination-step"
+				href={explorerHref(filters, targetPage, null)}
+				onClick={(event) => {
+					if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+						return;
+					}
+					event.preventDefault();
+					goToPage(targetPage);
+				}}
+			>
+				{label}
+			</a>
+		);
+	}
+
 	return (
 		<section className="item-explorer" aria-labelledby="item-explorer-title">
 			<h2 id="item-explorer-title">Explore the response</h2>
@@ -347,7 +329,7 @@ function ItemExplorerContent() {
 			</div>
 			<p className="item-request-hint">Fetched via /api/items so the key stays on the server.</p>
 
-			<form className="item-filters" onSubmit={submitFilters}>
+			<form className="item-filters" onSubmit={(event) => { event.preventDefault(); commitSearch(searchInput); }}>
 				<div className="item-filter-search">
 					<label htmlFor="item-search">search</label>
 					<div className="item-search-row">
@@ -527,23 +509,7 @@ function ItemExplorerContent() {
 
 			{query.data && query.data.total > 0 && pageCount > 1 && (
 				<nav className="item-pagination" aria-label="Item results pages">
-					{page === 0 || query.isPlaceholderData ? (
-						<span className="item-pagination-step" aria-disabled="true">Previous</span>
-					) : (
-						<a
-							className="item-pagination-step"
-							href={explorerHref(filters, page - 1, null)}
-							onClick={(event) => {
-								if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-									return;
-								}
-								event.preventDefault();
-								goToPage(page - 1);
-							}}
-						>
-							Previous
-						</a>
-					)}
+					{paginationStep("Previous", page - 1, page === 0 || query.isPlaceholderData)}
 					<label className="item-page-jump">
 						<span>Page</span>
 						<input
@@ -567,23 +533,7 @@ function ItemExplorerContent() {
 						/>
 						<span>of {pageCount}</span>
 					</label>
-					{page + 1 >= pageCount || query.isPlaceholderData ? (
-						<span className="item-pagination-step" aria-disabled="true">Next</span>
-					) : (
-						<a
-							className="item-pagination-step"
-							href={explorerHref(filters, page + 1, null)}
-							onClick={(event) => {
-								if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-									return;
-								}
-								event.preventDefault();
-								goToPage(page + 1);
-							}}
-						>
-							Next
-						</a>
-					)}
+					{paginationStep("Next", page + 1, page + 1 >= pageCount || query.isPlaceholderData)}
 				</nav>
 			)}
 		</section>

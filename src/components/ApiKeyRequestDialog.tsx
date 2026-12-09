@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import type { SubmitEvent } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { afterNextPaint } from "../lib/after-next-paint";
+import { bindDialogLightDismiss } from "../lib/dialog-light-dismiss";
 import { FALLBACK_COUNTRY_NAMES } from "../lib/api-key-requests/countries";
 import { OCCUPATIONS } from "../lib/api-key-requests/occupations";
 import "./api-key-request-dialog.css";
@@ -55,34 +55,10 @@ async function messageFromResponse(response: Response): Promise<string> {
 	return "Your request could not be submitted. Please try again.";
 }
 
-function bindDialogLightDismiss(dialog: HTMLDialogElement, isBusy: () => boolean): () => void {
-	if ("closedBy" in HTMLDialogElement.prototype) return () => {};
-
-	function onBackdropClick(event: MouseEvent): void {
-		if (isBusy() || event.target !== dialog) return;
-		const rect = dialog.getBoundingClientRect();
-		const inside = rect.top <= event.clientY
-			&& event.clientY <= rect.bottom
-			&& rect.left <= event.clientX
-			&& event.clientX <= rect.right;
-		if (!inside) dialog.close();
-	}
-
-	dialog.addEventListener("click", onBackdropClick);
-	return () => dialog.removeEventListener("click", onBackdropClick);
-}
-
-export const REQUEST_ACCESS_PLACEMENT = {
-	HERO: "hero",
-	NAV: "nav",
-} as const;
-
-export const REQUEST_ACCESS_OPEN_EVENT = "pg:request-access";
-
-type RequestAccessPlacement = (typeof REQUEST_ACCESS_PLACEMENT)[keyof typeof REQUEST_ACCESS_PLACEMENT];
+const REQUEST_ACCESS_OPEN_EVENT = "pg:request-access";
 
 type ApiKeyRequestDialogProps = {
-	placement: RequestAccessPlacement;
+	placement: "hero" | "nav";
 	legalLanguage?: "en" | "es";
 };
 
@@ -95,7 +71,6 @@ export function ApiKeyRequestDialog({ placement, legalLanguage = "en" }: ApiKeyR
 	const [toast, setToast] = useState<ToastState | null>(null);
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [countries, setCountries] = useState<string[]>([...FALLBACK_COUNTRY_NAMES]);
-	const legalPathPrefix = legalLanguage === "es" ? "/es" : "";
 	const generationRef = useRef(0);
 	const submittingRef = useRef(false);
 	const cancelPaintRef = useRef<(() => void) | null>(null);
@@ -209,10 +184,6 @@ export function ApiKeyRequestDialog({ placement, legalLanguage = "en" }: ApiKeyR
 		dialogRef.current?.close();
 	}
 
-	function finishDialog(): void {
-		dialogRef.current?.close();
-	}
-
 	async function submitRequest(values: RequestForm): Promise<void> {
 		const generation = generationRef.current;
 		submittingRef.current = true;
@@ -240,7 +211,7 @@ export function ApiKeyRequestDialog({ placement, legalLanguage = "en" }: ApiKeyR
 				return;
 			}
 			reset();
-			finishDialog();
+			dialogRef.current?.close();
 			setToast({ kind: TOAST_KIND.SUCCESS, message: "Your request has joined the waiting list." });
 		} catch {
 			if (generation !== generationRef.current) return;
@@ -251,8 +222,22 @@ export function ApiKeyRequestDialog({ placement, legalLanguage = "en" }: ApiKeyR
 		}
 	}
 
-	function submitForm(event: SubmitEvent<HTMLFormElement>): void {
-		void handleSubmit(submitRequest)(event);
+	function renderToast(ref: RefObject<HTMLOutputElement | null>, kind: ToastKind) {
+		const active = toast?.kind === kind;
+		return (
+			<output
+				ref={ref}
+				className="request-toast"
+				lang="en"
+				data-visible={active ? "true" : undefined}
+				data-kind={kind}
+				popover="manual"
+				aria-live="polite"
+			>
+				<span>{active ? toast.message : ""}</span>
+				{active && <button type="button" onClick={() => setToast(null)}>Close</button>}
+			</output>
+		);
 	}
 
 	return (
@@ -297,21 +282,8 @@ export function ApiKeyRequestDialog({ placement, legalLanguage = "en" }: ApiKeyR
 				<p id="request-dialog-description" className="request-dialog-description">
 					Every request is reviewed manually. Complete every field and we will email approved access.
 				</p>
-				<output
-				ref={errorToastRef}
-				className="request-toast"
-				lang="en"
-				data-visible={toast?.kind === TOAST_KIND.ERROR ? "true" : undefined}
-					data-kind="error"
-					popover="manual"
-					aria-live="polite"
-				>
-					<span>{toast?.kind === TOAST_KIND.ERROR ? toast.message : ""}</span>
-					{toast?.kind === TOAST_KIND.ERROR && (
-						<button type="button" onClick={() => setToast(null)}>Close</button>
-					)}
-				</output>
-				<form className="request-form" noValidate onSubmit={submitForm}>
+				{renderToast(errorToastRef, TOAST_KIND.ERROR)}
+				<form className="request-form" noValidate onSubmit={(event) => void handleSubmit(submitRequest)(event)}>
 					<div className="request-form-grid">
 						<label className="request-field" htmlFor="request-first-name">
 							<span>First name</span>
@@ -440,10 +412,10 @@ export function ApiKeyRequestDialog({ placement, legalLanguage = "en" }: ApiKeyR
 					<p className="request-privacy-note">
 						{legalLanguage === "es" ? (
 							<span lang="es">
-								Usamos estos datos para revisar y gestionar tu solicitud de acceso al API. Lee el <a href={`${legalPathPrefix}/privacy`}>aviso de privacidad (borrador)</a> y los <a href={`${legalPathPrefix}/terms`}>términos del API (borrador)</a> antes de enviar la solicitud.
+								Usamos estos datos para revisar y gestionar tu solicitud de acceso al API. Lee el <a href="/es/privacy">aviso de privacidad (borrador)</a> y los <a href="/es/terms">términos del API (borrador)</a> antes de enviar la solicitud.
 							</span>
 						) : (
-							<>We use these details to review and manage your API access request. Read the <a href={`${legalPathPrefix}/privacy`}>draft privacy notice</a> and <a href={`${legalPathPrefix}/terms`}>draft API terms</a> before submitting.</>
+							<>We use these details to review and manage your API access request. Read the <a href="/privacy">draft privacy notice</a> and <a href="/terms">draft API terms</a> before submitting.</>
 						)}
 					</p>
 					<div className="request-form-actions">
@@ -454,20 +426,7 @@ export function ApiKeyRequestDialog({ placement, legalLanguage = "en" }: ApiKeyR
 					</div>
 				</form>
 			</dialog>
-			<output
-				ref={successToastRef}
-				className="request-toast"
-				lang="en"
-				data-visible={toast?.kind === TOAST_KIND.SUCCESS ? "true" : undefined}
-				data-kind="success"
-				popover="manual"
-				aria-live="polite"
-			>
-				<span>{toast?.kind === TOAST_KIND.SUCCESS ? toast.message : ""}</span>
-				{toast?.kind === TOAST_KIND.SUCCESS && (
-					<button type="button" onClick={() => setToast(null)}>Close</button>
-				)}
-			</output>
+			{renderToast(successToastRef, TOAST_KIND.SUCCESS)}
 		</>
 	);
 }

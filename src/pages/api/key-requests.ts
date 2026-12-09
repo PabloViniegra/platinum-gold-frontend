@@ -15,9 +15,12 @@ import { handleApiKeyRequest } from "../../lib/api-key-requests/service";
 
 export const prerender = false;
 
-function unavailableResponse(requestId: string): Response {
+function unavailableResponse(
+	requestId: string,
+	message = "API key requests are not configured yet.",
+): Response {
 	return Response.json(
-		{ message: "API key requests are not configured yet." },
+		{ message },
 		{
 			status: 503,
 			headers: {
@@ -60,16 +63,6 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 		);
 	} catch {
 		console.error("API key request did not complete", { requestId });
-		return Response.json(
-			{ message: "Your request could not be submitted. Try again shortly." },
-			{
-				status: 503,
-				headers: {
-					"Cache-Control": "no-store",
-					"X-Content-Type-Options": "nosniff",
-					"X-Request-ID": requestId,
-				},
-			},
-		);
+		return unavailableResponse(requestId, "Your request could not be submitted. Try again shortly.");
 	}
 };

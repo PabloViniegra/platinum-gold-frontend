@@ -1,4 +1,4 @@
-import { FALLBACK_COUNTRY_NAMES } from "./countries";
+import { COUNTRY_NAME_SET } from "./countries";
 import { OCCUPATIONS } from "./occupations";
 
 export const API_KEY_USE_CASE = {
@@ -51,11 +51,6 @@ function boundedText(value: string, maximumLength: number): string | null {
 	return trimmed.length > 0 && trimmed.length <= maximumLength ? trimmed : null;
 }
 
-function optionalText(value: string | undefined, maximumLength: number): string | null {
-	if (value === undefined) return null;
-	return boundedText(value, maximumLength);
-}
-
 function honeypotText(value: string | undefined): string | null {
 	if (value === undefined) return "";
 	if (value?.constructor !== String) return null;
@@ -64,27 +59,12 @@ function honeypotText(value: string | undefined): string | null {
 }
 
 export function parseApiKeyUseCase(value: string): ApiKeyUseCase | null {
-	switch (value) {
-		case API_KEY_USE_CASE.PERSONAL_PROJECT:
-			return API_KEY_USE_CASE.PERSONAL_PROJECT;
-		case API_KEY_USE_CASE.RESEARCH:
-			return API_KEY_USE_CASE.RESEARCH;
-		case API_KEY_USE_CASE.EDUCATION:
-			return API_KEY_USE_CASE.EDUCATION;
-		case API_KEY_USE_CASE.COMMERCIAL_EVALUATION:
-			return API_KEY_USE_CASE.COMMERCIAL_EVALUATION;
-		case API_KEY_USE_CASE.OTHER:
-			return API_KEY_USE_CASE.OTHER;
-		default:
-			return null;
-	}
+	return Object.values(API_KEY_USE_CASE).find((candidate) => candidate === value) ?? null;
 }
 
 export function normalizeEmail(email: string): string {
 	return email.trim().toLowerCase();
 }
-
-const ALLOWED_COUNTRIES = new Set<string>(FALLBACK_COUNTRY_NAMES);
 
 export function parseApiKeyRequest(body: string): ApiKeyRequest | null {
 	try {
@@ -101,7 +81,7 @@ export function parseApiKeyRequest(body: string): ApiKeyRequest | null {
 		const country = boundedText(payload.country, 100);
 		const occupation = boundedText(payload.occupation, 120);
 		const useCase = parseApiKeyUseCase(payload.useCase);
-		const useCaseDetails = optionalText(payload.useCaseDetails, 1_000);
+		const useCaseDetails = payload.useCaseDetails === undefined ? null : boundedText(payload.useCaseDetails, 1_000);
 		const website = honeypotText(payload.website);
 
 		if (!firstName
@@ -109,7 +89,7 @@ export function parseApiKeyRequest(body: string): ApiKeyRequest | null {
 			|| !email
 			|| !country
 			|| !occupation
-			|| !ALLOWED_COUNTRIES.has(country)
+			|| !COUNTRY_NAME_SET.has(country)
 			|| !ALLOWED_OCCUPATIONS.has(occupation)
 			|| !useCase
 			|| !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)

@@ -66,10 +66,9 @@ export type EmailDeliveryStatus = (
 function databaseEmailDeliveryStatus(value: Value, field: string): EmailDeliveryStatus | null {
 	if (value === null) return null;
 	const status = databaseString(value, field);
-	for (const knownStatus of Object.values(EMAIL_DELIVERY_STATUS)) {
-		if (status === knownStatus) return knownStatus;
-	}
-	throw new Error(`Invalid ${field} row.`);
+	const matched = Object.values(EMAIL_DELIVERY_STATUS).find((known) => known === status);
+	if (!matched) throw new Error(`Invalid ${field} row.`);
+	return matched;
 }
 
 function databaseString(value: Value, field: string): string {
@@ -82,20 +81,7 @@ function databaseNullableString(value: Value, field: string): string | null {
 }
 
 function parseRequestStatus(value: string): RequestStatus | null {
-	switch (value) {
-		case REQUEST_STATUS.PENDING:
-			return REQUEST_STATUS.PENDING;
-		case REQUEST_STATUS.APPROVING:
-			return REQUEST_STATUS.APPROVING;
-		case REQUEST_STATUS.DENYING:
-			return REQUEST_STATUS.DENYING;
-		case REQUEST_STATUS.APPROVED:
-			return REQUEST_STATUS.APPROVED;
-		case REQUEST_STATUS.DENIED:
-			return REQUEST_STATUS.DENIED;
-		default:
-			return null;
-	}
+	return Object.values(REQUEST_STATUS).find((candidate) => candidate === value) ?? null;
 }
 
 const REQUESTS_TABLE_SQL = `CREATE TABLE api_key_requests (
@@ -222,32 +208,25 @@ export async function createPendingRequest(
 	return result.rowsAffected === 1;
 }
 
-export async function recordApplicantDelivery(
+async function recordIntakeDelivery(
 	client: Client,
+	column: "applicant_email_id" | "admin_email_id",
 	id: string,
-	applicantEmailId: string,
+	emailId: string,
 ): Promise<boolean> {
 	const result = await client.execute({
-		sql: `UPDATE api_key_requests
-			SET applicant_email_id = ?
-			WHERE id = ? AND status = 'pending'`,
-		args: [applicantEmailId, id],
+		sql: `UPDATE api_key_requests SET ${column} = ? WHERE id = ? AND status = 'pending'`,
+		args: [emailId, id],
 	});
 	return result.rowsAffected === 1;
 }
 
-export async function recordAdminDelivery(
-	client: Client,
-	id: string,
-	adminEmailId: string,
-): Promise<boolean> {
-	const result = await client.execute({
-		sql: `UPDATE api_key_requests
-			SET admin_email_id = ?
-			WHERE id = ? AND status = 'pending'`,
-		args: [adminEmailId, id],
-	});
-	return result.rowsAffected === 1;
+export function recordApplicantDelivery(client: Client, id: string, applicantEmailId: string): Promise<boolean> {
+	return recordIntakeDelivery(client, "applicant_email_id", id, applicantEmailId);
+}
+
+export function recordAdminDelivery(client: Client, id: string, adminEmailId: string): Promise<boolean> {
+	return recordIntakeDelivery(client, "admin_email_id", id, adminEmailId);
 }
 
 export async function recordEmailDeliveryEvent(
@@ -297,32 +276,27 @@ export async function reconcileIntakeDelivery(
 	return result.rowsAffected === 1;
 }
 
-export async function findStoredRequest(
+async function findStoredRequestWhere(
 	client: Client,
-	email: string,
+	column: "email_normalized" | "id",
+	value: string,
 ): Promise<StoredApiKeyRequest | null> {
 	const result = await client.execute({
 		sql: `SELECT id, status, applicant_email_id, admin_email_id, first_name, last_name,
 			email, country, occupation, use_case, use_case_details
-			FROM api_key_requests WHERE email_normalized = ?`,
-		args: [normalizeEmail(email)],
+			FROM api_key_requests WHERE ${column} = ?`,
+		args: [value],
 	});
 	const row = result.rows[0];
 	return row ? storedRequestFromRow(row) : null;
 }
 
-export async function findStoredRequestById(
-	client: Client,
-	id: string,
-): Promise<StoredApiKeyRequest | null> {
-	const result = await client.execute({
-		sql: `SELECT id, status, applicant_email_id, admin_email_id, first_name, last_name,
-			email, country, occupation, use_case, use_case_details
-			FROM api_key_requests WHERE id = ?`,
-		args: [id],
-	});
-	const row = result.rows[0];
-	return row ? storedRequestFromRow(row) : null;
+export function findStoredRequest(client: Client, email: string): Promise<StoredApiKeyRequest | null> {
+	return findStoredRequestWhere(client, "email_normalized", normalizeEmail(email));
+}
+
+export function findStoredRequestById(client: Client, id: string): Promise<StoredApiKeyRequest | null> {
+	return findStoredRequestWhere(client, "id", id);
 }
 
 function storedRequestFromRow(row: Readonly<Record<string, Value>>): StoredApiKeyRequest {
@@ -365,30 +339,17 @@ export async function listPendingRequests(client: Client): Promise<PendingApiKey
 		WHERE requests.status IN ('pending', 'approving', 'denying')
 		ORDER BY requests.created_at DESC`);
 
-	return result.rows.map((row) => {
-		const useCase = parseApiKeyUseCase(databaseString(row.use_case, "use_case"));
-		if (!useCase) throw new Error("Invalid use_case in API key request row.");
-		return {
-			id: databaseString(row.id, "id"),
-			status: actionableRequestStatus(databaseString(row.status, "status")),
-			firstName: databaseString(row.first_name, "first_name"),
-			lastName: databaseString(row.last_name, "last_name"),
-			email: databaseString(row.email, "email"),
-			country: databaseString(row.country, "country"),
-			occupation: databaseString(row.occupation, "occupation"),
-			useCase,
-			useCaseDetails: databaseNullableString(row.use_case_details, "use_case_details"),
-			createdAt: databaseString(row.created_at, "created_at"),
-			applicantEmailAccepted: row.applicant_email_id !== null,
-			applicantEmailStatus: databaseEmailDeliveryStatus(
-				row.applicant_delivery_status, "applicant_delivery_status",
-			),
-			adminEmailAccepted: row.admin_email_id !== null,
-			adminEmailStatus: databaseEmailDeliveryStatus(
-				row.admin_delivery_status, "admin_delivery_status",
-			),
-		};
-	});
+	return result.rows.map((row) => ({
+		...pendingRequestFromRow(row),
+		applicantEmailAccepted: row.applicant_email_id !== null,
+		applicantEmailStatus: databaseEmailDeliveryStatus(
+			row.applicant_delivery_status, "applicant_delivery_status",
+		),
+		adminEmailAccepted: row.admin_email_id !== null,
+		adminEmailStatus: databaseEmailDeliveryStatus(
+			row.admin_delivery_status, "admin_delivery_status",
+		),
+	}));
 }
 
 export async function beginRequestDecision(

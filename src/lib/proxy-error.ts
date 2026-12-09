@@ -4,18 +4,10 @@ type ProxyErrorBody = {
 	};
 };
 
-function isString(value: string): boolean {
-	return value?.constructor === String;
-}
-
-function isProxyErrorBody(body: ProxyErrorBody): boolean {
-	return body !== null && body.error !== null && isString(body.error.message);
-}
-
 function messageFromBody(body: string): string | null {
 	try {
 		const parsed: ProxyErrorBody = JSON.parse(body);
-		if (isProxyErrorBody(parsed)) {
+		if (parsed !== null && parsed.error !== null && parsed.error.message?.constructor === String) {
 			return parsed.error.message;
 		}
 	} catch {
@@ -43,8 +35,5 @@ export function isRetryableProxyStatus(status: number): boolean {
 }
 
 export function proxyStatusForUpstream(upstreamStatus: number): number {
-	if (upstreamStatus === 401 || upstreamStatus === 403) {
-		return 503;
-	}
-	return 502;
+	return upstreamStatus === 401 || upstreamStatus === 403 ? 503 : 502;
 }

@@ -29,26 +29,15 @@ function response(status: number): Response {
 	});
 }
 
-function eventStatus(event: WebhookEventPayload): EmailDeliveryStatus | null {
-	switch (event.type) {
-		case "email.sent":
-			return EMAIL_DELIVERY_STATUS.SENT;
-		case "email.delivered":
-			return EMAIL_DELIVERY_STATUS.DELIVERED;
-		case "email.delivery_delayed":
-			return EMAIL_DELIVERY_STATUS.DELAYED;
-		case "email.complained":
-			return EMAIL_DELIVERY_STATUS.COMPLAINED;
-		case "email.bounced":
-			return EMAIL_DELIVERY_STATUS.BOUNCED;
-		case "email.failed":
-			return EMAIL_DELIVERY_STATUS.FAILED;
-		case "email.suppressed":
-			return EMAIL_DELIVERY_STATUS.SUPPRESSED;
-		default:
-			return null;
-	}
-}
+const WEBHOOK_EVENT_STATUS = new Map<string, EmailDeliveryStatus>([
+	["email.sent", EMAIL_DELIVERY_STATUS.SENT],
+	["email.delivered", EMAIL_DELIVERY_STATUS.DELIVERED],
+	["email.delivery_delayed", EMAIL_DELIVERY_STATUS.DELAYED],
+	["email.complained", EMAIL_DELIVERY_STATUS.COMPLAINED],
+	["email.bounced", EMAIL_DELIVERY_STATUS.BOUNCED],
+	["email.failed", EMAIL_DELIVERY_STATUS.FAILED],
+	["email.suppressed", EMAIL_DELIVERY_STATUS.SUPPRESSED],
+]);
 
 function header(request: Request, name: string): string {
 	return request.headers.get(`webhook-${name}`)
@@ -80,7 +69,7 @@ export async function handleResendWebhook(
 	if (event === null || event.constructor !== Object || event.data?.constructor !== Object) {
 		return response(400);
 	}
-	const status = eventStatus(event);
+	const status = WEBHOOK_EVENT_STATUS.get(event.type);
 	if (!status) return response(204);
 	if (!("tags" in event.data) || event.data.tags?.application !== "platinum-gold") return response(204);
 	if (event.created_at?.constructor !== String) return response(400);

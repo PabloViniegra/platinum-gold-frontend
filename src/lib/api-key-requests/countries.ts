@@ -52,7 +52,7 @@ type CountryCache = {
 
 const COUNTRY_CACHE_MILLISECONDS = 24 * 60 * 60 * 1_000;
 const MAXIMUM_COUNTRY_BODY_BYTES = 65_536;
-const COUNTRY_NAME_SET = new Set<string>(FALLBACK_COUNTRY_NAMES);
+export const COUNTRY_NAME_SET = new Set<string>(FALLBACK_COUNTRY_NAMES);
 let countryCache: CountryCache | null = null;
 
 type CountryRecord = {

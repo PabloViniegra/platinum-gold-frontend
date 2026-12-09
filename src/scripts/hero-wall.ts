@@ -1,11 +1,5 @@
 function clamp(value: number, min = 0, max = 1): number {
-	if (value < min) {
-		return min;
-	}
-	if (value > max) {
-		return max;
-	}
-	return value;
+	return Math.min(max, Math.max(min, value));
 }
 
 export function mountHeroWall(stage: HTMLElement): () => void {
@@ -77,40 +71,28 @@ export function mountHeroWall(stage: HTMLElement): () => void {
 		const p = clamp(-pin.getBoundingClientRect().top / span);
 		stage.style.setProperty("--hero-p", p.toFixed(4));
 		if (overlay instanceof HTMLElement) {
-			if (p > 0.4) {
-				overlay.setAttribute("inert", "");
-			} else {
-				overlay.removeAttribute("inert");
-			}
+			overlay.toggleAttribute("inert", p > 0.4);
 		}
 	}
 
-	stage.addEventListener("pointermove", onPointerMove);
-	stage.addEventListener("pointerleave", resetTilt);
-	window.addEventListener("scroll", onScroll, { passive: true });
+	const controller = new AbortController();
+	const { signal } = controller;
+	stage.addEventListener("pointermove", onPointerMove, { signal });
+	stage.addEventListener("pointerleave", resetTilt, { signal });
+	window.addEventListener("scroll", onScroll, { passive: true, signal });
 	if (cta instanceof HTMLElement) {
-		cta.addEventListener("pointerenter", aimAtCta);
-		cta.addEventListener("pointerleave", releaseAim);
-		cta.addEventListener("focus", aimAtCta);
-		cta.addEventListener("blur", releaseAim);
+		cta.addEventListener("pointerenter", aimAtCta, { signal });
+		cta.addEventListener("pointerleave", releaseAim, { signal });
+		cta.addEventListener("focus", aimAtCta, { signal });
+		cta.addEventListener("blur", releaseAim, { signal });
 	}
 	onScroll();
 
 	return () => {
-		stage.removeEventListener("pointermove", onPointerMove);
-		stage.removeEventListener("pointerleave", resetTilt);
-		window.removeEventListener("scroll", onScroll);
-		if (cta instanceof HTMLElement) {
-			cta.removeEventListener("pointerenter", aimAtCta);
-			cta.removeEventListener("pointerleave", releaseAim);
-			cta.removeEventListener("focus", aimAtCta);
-			cta.removeEventListener("blur", releaseAim);
+		controller.abort();
+		for (const prop of ["--spot-x", "--spot-y", "--hero-p", "--tilt-x", "--tilt-y"]) {
+			stage.style.removeProperty(prop);
 		}
-		stage.style.removeProperty("--spot-x");
-		stage.style.removeProperty("--spot-y");
-		stage.style.removeProperty("--hero-p");
-		stage.style.removeProperty("--tilt-x");
-		stage.style.removeProperty("--tilt-y");
 		if (overlay instanceof HTMLElement) {
 			overlay.removeAttribute("inert");
 		}

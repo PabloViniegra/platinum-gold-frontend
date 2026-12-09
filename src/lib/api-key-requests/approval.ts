@@ -1,9 +1,10 @@
 import type { Client } from "@libsql/client";
 
-import { adminEmptyResponse, adminJsonResponse } from "./admin-response";
-import { identifierHash, isAdminRequestAuthorized, requestHasSameOrigin } from "./auth";
+import { authorizeAdminPost, executeRequestDecision } from "./admin-decision";
+import { adminJsonResponse } from "./admin-response";
+import { identifierHash } from "./auth";
 import { sendApprovalEmail, type EmailTransport, type MailboxConfig } from "./email";
-import { beginRequestDecision, markRequestApproved, releaseRequestDecision, REQUEST_STATUS } from "./repository";
+import { markRequestApproved, REQUEST_STATUS } from "./repository";
 
 type ApprovalPayload = {
 	apiKey: string;
@@ -35,44 +36,20 @@ export async function handleRequestApproval(
 	nowMilliseconds: number,
 	mailbox: MailboxConfig,
 ): Promise<Response> {
-	if (!requestHasSameOrigin(httpRequest)) return adminJsonResponse("Request not allowed.", 403);
-	if (!isAdminRequestAuthorized(httpRequest, username, sessionSecret, nowMilliseconds)) {
-		return adminJsonResponse("Authentication required.", 401);
-	}
+	const unauthorized = authorizeAdminPost(httpRequest, username, sessionSecret, nowMilliseconds);
+	if (unauthorized) return unauthorized;
 	const payload = parseApproval(await httpRequest.text());
 	if (!requestId || requestId.length > 100 || !payload) {
 		return adminJsonResponse("Check the API key and try again.", 400);
 	}
-
-	try {
-		const owner = crypto.randomUUID();
-		const pending = await beginRequestDecision(
-			client,
-			requestId,
-			REQUEST_STATUS.APPROVING,
-			identifierHash(payload.apiKey, sessionSecret),
-			owner,
-			nowMilliseconds,
-		);
-		if (!pending) return adminJsonResponse("This request is no longer pending.", 409);
-		try {
-			const emailId = await sendApprovalEmail(
-				transport,
-				pending.email,
-				pending.firstName,
-				payload.apiKey,
-				pending.id,
-				mailbox,
-			);
-			if (!await markRequestApproved(client, pending.id, emailId, new Date(nowMilliseconds).toISOString())) {
-				return adminJsonResponse("This request is no longer pending.", 409);
-			}
-		} catch {
-			await releaseRequestDecision(client, requestId, REQUEST_STATUS.APPROVING, owner);
-			throw new Error("Approval delivery failed.");
-		}
-		return adminEmptyResponse(204);
-	} catch {
-		return adminJsonResponse("Approval could not be completed. Try again.", 503);
-	}
+	return executeRequestDecision(
+		client,
+		requestId,
+		REQUEST_STATUS.APPROVING,
+		identifierHash(payload.apiKey, sessionSecret),
+		nowMilliseconds,
+		(pending) => sendApprovalEmail(transport, pending.email, pending.firstName, payload.apiKey, pending.id, mailbox),
+		(id, emailId, approvedAt) => markRequestApproved(client, id, emailId, approvedAt),
+		"Approval could not be completed. Try again.",
+	);
 }

@@ -1,26 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import type { SubmitEvent } from "react";
+import { useEffect, useRef, useState, type RefObject, type SubmitEvent } from "react";
 
 import type { ApiKeyUseCase } from "../lib/api-key-requests/contracts";
-import type { EmailDeliveryStatus } from "../lib/api-key-requests/repository";
+import type { EmailDeliveryStatus, PendingApiKeyRequest } from "../lib/api-key-requests/repository";
+import type { IntakeEmailAcceptance } from "../lib/api-key-requests/service";
 import "./admin-requests.css";
-
-type PendingRequest = {
-	id: string;
-	status: AdminRequestStatus;
-	firstName: string;
-	lastName: string;
-	email: string;
-	country: string;
-	occupation: string;
-	useCase: ApiKeyUseCase;
-	useCaseDetails: string | null;
-	createdAt: string;
-	applicantEmailAccepted: boolean;
-	applicantEmailStatus: EmailDeliveryStatus | null;
-	adminEmailAccepted: boolean;
-	adminEmailStatus: EmailDeliveryStatus | null;
-};
 
 const ADMIN_REQUEST_STATUS = {
 	PENDING: "pending",
@@ -28,22 +11,15 @@ const ADMIN_REQUEST_STATUS = {
 	DENYING: "denying",
 } as const;
 
-type AdminRequestStatus = (typeof ADMIN_REQUEST_STATUS)[keyof typeof ADMIN_REQUEST_STATUS];
-
 type QueueResponse = {
-	requests: PendingRequest[];
+	requests: PendingApiKeyRequest[];
 };
 
 type SessionResponse = {
 	authenticated: boolean;
 };
 
-type IntakeRetryResponse = {
-	applicantEmailAccepted: boolean;
-	adminEmailAccepted: boolean;
-};
-
-async function loadQueue(signal?: AbortSignal): Promise<PendingRequest[]> {
+async function loadQueue(signal?: AbortSignal): Promise<PendingApiKeyRequest[]> {
 	const response = await fetch("/api/admin/key-requests", signal ? { signal } : undefined);
 	if (!response.ok) throw new Error("Queue unavailable");
 	const payload: QueueResponse = await response.json();
@@ -63,26 +39,19 @@ function formatUseCase(useCase: ApiKeyUseCase): string {
 	return useCase.split("_").map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`).join(" ");
 }
 
+const DELIVERY_LABELS: Record<EmailDeliveryStatus, string> = {
+	sent: "Sent by Resend",
+	delivered: "Delivered to recipient server",
+	delivery_delayed: "Delivery delayed",
+	complained: "Marked as spam",
+	bounced: "Bounced",
+	failed: "Delivery failed",
+	suppressed: "Suppressed by Resend",
+};
+
 function deliveryLabel(accepted: boolean, status: EmailDeliveryStatus | null): string {
 	if (!accepted) return "Missing";
-	switch (status) {
-		case "sent":
-			return "Sent by Resend";
-		case "delivered":
-			return "Delivered to recipient server";
-		case "delivery_delayed":
-			return "Delivery delayed";
-		case "complained":
-			return "Marked as spam";
-		case "bounced":
-			return "Bounced";
-		case "failed":
-			return "Delivery failed";
-		case "suppressed":
-			return "Suppressed by Resend";
-		default:
-			return "Accepted by Resend";
-	}
+	return (status && DELIVERY_LABELS[status]) ?? "Accepted by Resend";
 }
 
 type MessageBody = {
@@ -104,11 +73,11 @@ async function loginErrorMessage(response: Response): Promise<string> {
 
 export function AdminRequests() {
 	const [view, setView] = useState<AdminView>(ADMIN_VIEW.LOADING);
-	const [requests, setRequests] = useState<PendingRequest[]>([]);
+	const [requests, setRequests] = useState<PendingApiKeyRequest[]>([]);
 	const [username, setUsername] = useState("");
 	const [password, setPassword] = useState("");
 	const [message, setMessage] = useState("");
-	const [selected, setSelected] = useState<PendingRequest | null>(null);
+	const [selected, setSelected] = useState<PendingApiKeyRequest | null>(null);
 	const [apiKey, setApiKey] = useState("");
 	const [confirmation, setConfirmation] = useState("");
 	const [submitting, setSubmitting] = useState(false);
@@ -201,30 +170,21 @@ export function AdminRequests() {
 		}
 	}
 
-	function openApproval(request: PendingRequest): void {
+	function openDialog(
+		request: PendingApiKeyRequest,
+		dialogRef: RefObject<HTMLDialogElement | null>,
+	): void {
 		generationRef.current += 1;
 		setSelected(request);
 		setApiKey("");
 		setConfirmation("");
 		setMessage("");
-		requestAnimationFrame(() => approvalDialogRef.current?.showModal());
+		requestAnimationFrame(() => dialogRef.current?.showModal());
 	}
 
-	function openDenial(request: PendingRequest): void {
-		generationRef.current += 1;
-		setSelected(request);
-		setMessage("");
-		requestAnimationFrame(() => denialDialogRef.current?.showModal());
-	}
-
-	function closeApproval(): void {
+	function closeDialog(dialogRef: RefObject<HTMLDialogElement | null>): void {
 		if (submittingRef.current) return;
-		approvalDialogRef.current?.close();
-	}
-
-	function closeDenial(): void {
-		if (submittingRef.current) return;
-		denialDialogRef.current?.close();
+		dialogRef.current?.close();
 	}
 
 	function resetApproval(): void {
@@ -232,6 +192,43 @@ export function AdminRequests() {
 		setApiKey("");
 		setConfirmation("");
 		setMessage("");
+	}
+
+	async function submitDecision(
+		action: "approve" | "deny",
+		dialogRef: RefObject<HTMLDialogElement | null>,
+		failurePrefix: string,
+		body?: string,
+	): Promise<void> {
+		if (!selected) return;
+		const generation = generationRef.current;
+		const requestId = selected.id;
+		submittingRef.current = true;
+		setSubmitting(true);
+		setMessage("");
+		try {
+			const response = await fetch(
+				`/api/admin/key-requests/${encodeURIComponent(requestId)}/${action}`,
+				body === undefined
+					? { method: "POST" }
+					: { method: "POST", headers: { "Content-Type": "application/json" }, body },
+			);
+			if (generation !== generationRef.current) return;
+			if (!response.ok) {
+				setMessage(response.status === 409
+					? "This request is no longer pending."
+					: `${failurePrefix} could not be completed. Try again.`);
+				return;
+			}
+			setRequests((current) => current.filter((request) => request.id !== requestId));
+			dialogRef.current?.close();
+			requestAnimationFrame(() => titleRef.current?.focus());
+		} catch {
+			if (generation !== generationRef.current) return;
+			setMessage(`${failurePrefix} could not be completed. Check your connection.`);
+		} finally {
+			if (generation === generationRef.current) setSubmitting(false);
+		}
 	}
 
 	async function approve(event: SubmitEvent<HTMLFormElement>): Promise<void> {
@@ -242,65 +239,12 @@ export function AdminRequests() {
 			keyInputRef.current?.focus();
 			return;
 		}
-		const generation = generationRef.current;
-		const approvedId = selected.id;
-		submittingRef.current = true;
-		setSubmitting(true);
-		setMessage("");
-		try {
-			const response = await fetch(`/api/admin/key-requests/${encodeURIComponent(approvedId)}/approve`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ apiKey, confirmation }),
-			});
-			if (generation !== generationRef.current) return;
-			if (!response.ok) {
-				setMessage(response.status === 409
-					? "This request is no longer pending."
-					: "Approval could not be completed. Try again.");
-				return;
-			}
-			setRequests((current) => current.filter((request) => request.id !== approvedId));
-			approvalDialogRef.current?.close();
-			requestAnimationFrame(() => titleRef.current?.focus());
-		} catch {
-			if (generation !== generationRef.current) return;
-			setMessage("Approval could not be completed. Check your connection.");
-		} finally {
-			if (generation === generationRef.current) setSubmitting(false);
-		}
+		await submitDecision(
+			"approve", approvalDialogRef, "Approval", JSON.stringify({ apiKey, confirmation }),
+		);
 	}
 
-	async function deny(): Promise<void> {
-		if (!selected) return;
-		const generation = generationRef.current;
-		const deniedId = selected.id;
-		submittingRef.current = true;
-		setSubmitting(true);
-		setMessage("");
-		try {
-			const response = await fetch(`/api/admin/key-requests/${encodeURIComponent(deniedId)}/deny`, {
-				method: "POST",
-			});
-			if (generation !== generationRef.current) return;
-			if (!response.ok) {
-				setMessage(response.status === 409
-					? "This request is no longer pending."
-					: "Denial could not be completed. Try again.");
-				return;
-			}
-			setRequests((current) => current.filter((request) => request.id !== deniedId));
-			denialDialogRef.current?.close();
-			requestAnimationFrame(() => titleRef.current?.focus());
-		} catch {
-			if (generation !== generationRef.current) return;
-			setMessage("Denial could not be completed. Check your connection.");
-		} finally {
-			if (generation === generationRef.current) setSubmitting(false);
-		}
-	}
-
-	async function retryIntake(request: PendingRequest): Promise<void> {
+	async function retryIntake(request: PendingApiKeyRequest): Promise<void> {
 		setRetryingId(request.id);
 		setRetryMessage("");
 		setRetryFailed(false);
@@ -320,7 +264,7 @@ export function AdminRequests() {
 				requestAnimationFrame(() => titleRef.current?.focus());
 				return;
 			}
-			const acceptance: IntakeRetryResponse = await response.json();
+			const acceptance: IntakeEmailAcceptance = await response.json();
 			if (acceptance.applicantEmailAccepted?.constructor !== Boolean
 				|| acceptance.adminEmailAccepted?.constructor !== Boolean) {
 				throw new Error("Invalid retry response");
@@ -362,7 +306,7 @@ export function AdminRequests() {
 				</div>
 				<button type="button" onClick={() => void logout()}>Sign out</button>
 			</header>
-			{message && view === ADMIN_VIEW.QUEUE && !selected && (
+			{message && !selected && (
 				<p className="admin-error" role="alert">{message}</p>
 			)}
 			{retryMessage && (
@@ -398,12 +342,12 @@ export function AdminRequests() {
 									</button>
 								)}
 								{request.status !== ADMIN_REQUEST_STATUS.DENYING && (
-									<button type="button" disabled={retryingId !== null} onClick={() => openApproval(request)}>
+									<button type="button" disabled={retryingId !== null} onClick={() => openDialog(request, approvalDialogRef)}>
 										{request.status === ADMIN_REQUEST_STATUS.APPROVING ? "Retry approval" : "Approve and send key"}
 									</button>
 								)}
 								{request.status !== ADMIN_REQUEST_STATUS.APPROVING && (
-									<button className="admin-deny" type="button" disabled={retryingId !== null} onClick={() => openDenial(request)}>
+									<button className="admin-deny" type="button" disabled={retryingId !== null} onClick={() => openDialog(request, denialDialogRef)}>
 										{request.status === ADMIN_REQUEST_STATUS.DENYING ? "Retry denial" : "Deny request"}
 									</button>
 								)}
@@ -450,7 +394,7 @@ export function AdminRequests() {
 					/>
 					{message && <p id="approval-key-error" className="admin-error" role="alert">{message}</p>}
 					<div className="admin-actions">
-						<button type="button" onClick={closeApproval} disabled={submitting}>Cancel</button>
+						<button type="button" onClick={() => closeDialog(approvalDialogRef)} disabled={submitting}>Cancel</button>
 						<button type="submit" disabled={submitting}>{submitting ? "Sending…" : "Approve and send"}</button>
 					</div>
 				</form>
@@ -467,8 +411,8 @@ export function AdminRequests() {
 				<p>We will email the applicant that access was not granted. No API key is sent.</p>
 				{message && <p className="admin-error" role="alert">{message}</p>}
 				<div className="admin-actions">
-					<button type="button" onClick={closeDenial} disabled={submitting}>Cancel</button>
-					<button className="admin-deny" type="button" onClick={() => void deny()} disabled={submitting}>
+					<button type="button" onClick={() => closeDialog(denialDialogRef)} disabled={submitting}>Cancel</button>
+					<button className="admin-deny" type="button" onClick={() => void submitDecision("deny", denialDialogRef, "Denial")} disabled={submitting}>
 						{submitting ? "Sending…" : "Deny and email"}
 					</button>
 				</div>

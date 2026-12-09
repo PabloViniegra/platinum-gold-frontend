@@ -71,33 +71,6 @@ function emailTags(event: string, requestId: string): EmailTag[] {
 	];
 }
 
-class ResendTransport implements EmailTransport {
-	readonly resend: Resend;
-	readonly requestId: string;
-	readonly reportFailure: EmailFailureReporter;
-
-	constructor(apiKey: string, requestId: string, reportFailure: EmailFailureReporter) {
-		this.resend = new Resend(apiKey);
-		this.requestId = requestId;
-		this.reportFailure = reportFailure;
-	}
-
-	async send(message: EmailMessage, idempotencyKey: string): Promise<string> {
-		const result = await this.resend.emails.send(message, { idempotencyKey });
-		if (result.error) {
-			this.reportFailure(
-				this.requestId,
-				idempotencyKey.split("/", 1)[0] ?? "email",
-				result.error.name,
-				result.error.statusCode,
-			);
-			throw new Error("Email delivery failed.");
-		}
-		if (!result.data) throw new Error("Email delivery failed.");
-		return result.data.id;
-	}
-}
-
 function reportEmailFailure(
 	requestId: string,
 	operation: string,
@@ -112,7 +85,23 @@ export function createEmailTransport(
 	requestId: string,
 	reportFailure: EmailFailureReporter = reportEmailFailure,
 ): EmailTransport {
-	return new ResendTransport(apiKey, requestId, reportFailure);
+	const resend = new Resend(apiKey);
+	return {
+		async send(message: EmailMessage, idempotencyKey: string): Promise<string> {
+			const result = await resend.emails.send(message, { idempotencyKey });
+			if (result.error) {
+				reportFailure(
+					requestId,
+					idempotencyKey.split("/", 1)[0] ?? "email",
+					result.error.name,
+					result.error.statusCode,
+				);
+				throw new Error("Email delivery failed.");
+			}
+			if (!result.data) throw new Error("Email delivery failed.");
+			return result.data.id;
+		},
+	};
 }
 
 export async function sendIntakeEmails(

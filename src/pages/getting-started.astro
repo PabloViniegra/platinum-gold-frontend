@@ -1137,7 +1137,7 @@ export async function getItems() &#123;
 		font-size: clamp(4rem, 10vw, 6rem);
 		font-size-adjust: 0.5;
 		font-weight: 400;
-		line-height: 1.05;
+		line-height: var(--pg-display-leading);
 		letter-spacing: 0.02em;
 		color: var(--color-on-surface);
 		text-shadow: 0.3rem 0.35rem 0 oklch(0.05 0.015 45 / 0.75);
@@ -1164,7 +1164,7 @@ export async function getItems() &#123;
 		font-size-adjust: 0.5;
 		font-weight: 400;
 		font-synthesis: none;
-		line-height: 1.05;
+		line-height: var(--pg-display-leading);
 		letter-spacing: 0.02em;
 	}
 
@@ -1181,6 +1181,7 @@ export async function getItems() &#123;
 	.guide-path li {
 		position: relative;
 		min-inline-size: 0;
+		row-gap: var(--spacing-xs);
 		border: 1px solid var(--color-border);
 		background: var(--color-surface);
 		padding: var(--spacing-md);
@@ -1198,7 +1199,7 @@ export async function getItems() &#123;
 		font-size-adjust: 0.5;
 		font-weight: 400;
 		font-synthesis: none;
-		line-height: 1;
+		line-height: var(--pg-display-leading);
 		letter-spacing: 0.02em;
 		color: var(--color-tertiary);
 	}
@@ -1272,7 +1273,7 @@ export async function getItems() &#123;
 		font-size: 2rem;
 		font-size-adjust: 0.5;
 		font-weight: 400;
-		line-height: 1.05;
+		line-height: var(--pg-display-leading);
 		letter-spacing: 0.02em;
 		text-transform: none;
 		text-wrap: balance;
@@ -1333,7 +1334,7 @@ export async function getItems() &#123;
 		font-size: clamp(2.5rem, 5vw, 4rem);
 		font-size-adjust: 0.5;
 		font-weight: 400;
-		line-height: 1.05;
+		line-height: var(--pg-display-leading);
 		letter-spacing: 0.02em;
 		color: var(--color-ink);
 	}
@@ -1398,7 +1399,7 @@ export async function getItems() &#123;
 		font-size: var(--text-headline-lg);
 		font-size-adjust: 0.5;
 		font-weight: 400;
-		line-height: 1.05;
+		line-height: var(--pg-display-leading);
 		letter-spacing: 0.02em;
 	}
 

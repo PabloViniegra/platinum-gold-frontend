@@ -60,6 +60,8 @@
 :root {
   color-scheme: dark;
   --pg-header-height: 4rem;
+  /* font-size-adjust shrinks Upheaval's glyphs to ~0.63em without shrinking the line box */
+  --pg-display-leading: 0.8;
   --pg-surface: light-dark(oklch(0.88 0.035 78), oklch(0.145 0.025 52));
   --pg-surface-raised: light-dark(oklch(0.93 0.025 82), oklch(0.205 0.03 52));
   --pg-on-surface: light-dark(oklch(0.22 0.04 55), oklch(0.93 0.025 78));
@@ -124,6 +126,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
+    scrollbar-color: var(--color-border) var(--color-surface);
+    caret-color: var(--color-primary);
     touch-action: manipulation;
     -webkit-tap-highlight-color: color-mix(in oklch, var(--color-primary) 35%, transparent);
   }
@@ -504,7 +508,7 @@
 
 @media (max-width: 40rem) {
   :root {
-    --pg-header-height: 12rem;
+    --pg-header-height: 7rem;
   }
 
   .site-header {
@@ -518,16 +522,9 @@
   }
 
   .site-nav {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		align-items: center;
-		gap: 0 var(--spacing-sm);
+    justify-content: space-between;
+    gap: 0 var(--spacing-md);
   }
-
-	.site-nav-reference-menu {
-		inset-inline-start: 0;
-		inset-inline-end: auto;
-	}
 }
 
 @media (prefers-reduced-transparency: reduce) {

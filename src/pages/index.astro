@@ -44,6 +44,9 @@ const requestAccessEnabled = REQUESTS_PUBLIC_ENABLED;
 						</p>
 						<div class="hero-actions">
 							<a href="/getting-started" class="hero-primary">Enter the guide</a>
+							<a href="https://tboi-api.pabloviniegra.dev/docs" class="hero-secondary">
+								Open API reference
+							</a>
 							{requestAccessEnabled ? (
 								<button class="request-access-trigger" type="button" data-placement="hero" data-open-request-access>
 									Request API access
@@ -51,9 +54,6 @@ const requestAccessEnabled = REQUESTS_PUBLIC_ENABLED;
 							) : (
 								<span class="request-access-paused">API access requests are currently paused.</span>
 							)}
-							<a href="https://tboi-api.pabloviniegra.dev/docs" class="hero-secondary">
-								Open API reference
-							</a>
 						</div>
 						<ul class="hero-facts" aria-label="API summary">
 							<li><strong>REST</strong><span>read only</span></li>
@@ -182,7 +182,7 @@ Accept: application/json</code></pre>
 	[data-hero] h1 {
 		font-family: var(--font-display);
 		font-size: clamp(3.5rem, 11vw, 9rem);
-		line-height: 1.05;
+		line-height: var(--pg-display-leading);
 		letter-spacing: var(--text-display--letter-spacing);
 		font-weight: 400;
 		font-synthesis: none;
@@ -242,11 +242,9 @@ Accept: application/json</code></pre>
 	}
 
 	.request-access-paused {
-		display: inline-flex;
-		min-block-size: 3rem;
-		align-items: center;
+		flex-basis: 100%;
 		color: var(--color-on-surface-muted);
-		font-weight: 600;
+		font-size: var(--text-body-sm);
 	}
 
 	.hero-secondary:hover {
@@ -257,17 +255,16 @@ Accept: application/json</code></pre>
 		display: flex;
 		max-inline-size: 42rem;
 		flex-wrap: wrap;
-		gap: var(--spacing-md) var(--spacing-xl);
+		gap: var(--spacing-md) var(--spacing-xxl);
 		margin-block-start: var(--spacing-xl);
-		padding: 0;
+		border-block-start: 1px solid color-mix(in oklch, var(--color-border) 80%, transparent);
+		padding: var(--spacing-md) 0 0;
 		list-style: none;
 	}
 
 	.hero-facts li {
 		display: grid;
 		gap: 0.1rem;
-		border-inline-start: 2px solid var(--color-tertiary);
-		padding-inline-start: var(--spacing-sm);
 	}
 
 	.hero-facts strong {
@@ -307,9 +304,10 @@ Accept: application/json</code></pre>
 
 	.first-call-sheet h2 {
 		font-family: var(--font-display);
-		font-size: clamp(2.75rem, 7vw, 5rem);
+		font-size: clamp(2.5rem, 5vw, 4rem);
 		font-size-adjust: 0.5;
 		font-weight: 400;
+		line-height: var(--pg-display-leading);
 		letter-spacing: 0.02em;
 	}
 
@@ -341,7 +339,7 @@ Accept: application/json</code></pre>
 	}
 
 	.first-call-request {
-		align-self: center;
+		align-self: end;
 		min-inline-size: 0;
 	}
 
@@ -403,7 +401,7 @@ Accept: application/json</code></pre>
 		}
 
 		[data-hero-pin] {
-			block-size: 140vh;
+			block-size: 125vh;
 		}
 
 		[data-hero] {
@@ -424,7 +422,7 @@ Accept: application/json</code></pre>
 		[data-hero-wall] {
 			transform: scale(calc(1 + 0.08 * var(--hero-p)))
 				translateY(calc(var(--hero-p) * -6%));
-			opacity: calc(1 - var(--hero-p));
+			opacity: calc(1 - 0.55 * var(--hero-p));
 		}
 
 		[data-hero-overlay] {

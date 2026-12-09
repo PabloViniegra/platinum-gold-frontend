@@ -74,7 +74,7 @@
 	font-size: clamp(2rem, 6vw, 3.25rem);
 	font-size-adjust: 0.5;
 	font-weight: 400;
-	line-height: 1.05;
+	line-height: var(--pg-display-leading);
 	letter-spacing: 0.02em;
 	font-synthesis: none;
 }

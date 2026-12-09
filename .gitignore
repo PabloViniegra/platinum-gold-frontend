@@ -32,6 +32,7 @@ CLAUDE.md
 .agents/
 skills-lock.json
 docs/api-frontend-guide.md
-.impeccable/
+.impeccable/*
+!.impeccable/design-full.md
 .playwright-mcp/
 graphify-out/

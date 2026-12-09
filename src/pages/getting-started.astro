@@ -24,6 +24,7 @@ const requestAccessEnabled = REQUESTS_PUBLIC_ENABLED;
 
 		<header class="guide-header">
 			<h1>Getting started</h1>
+			<span class="guide-header-seam" aria-hidden="true"></span>
 			<p class="text-body-lg text-pretty">
 				Authenticate once, make a first request, and keep the API key away from the
 				browser bundle.
@@ -700,10 +701,6 @@ export async function getItems() &#123;
 		padding-block: var(--spacing-lg) var(--spacing-xxl);
 	}
 
-	.guide-header p {
-		margin-block-start: var(--spacing-md);
-	}
-
 	.guide-start {
 		max-inline-size: 65ch;
 		margin-block-end: var(--spacing-xxl);
@@ -1140,12 +1137,64 @@ export async function getItems() &#123;
 		line-height: var(--pg-display-leading);
 		letter-spacing: 0.02em;
 		color: var(--color-on-surface);
-		text-shadow: 0.3rem 0.35rem 0 oklch(0.05 0.015 45 / 0.75);
+		inline-size: fit-content;
+		--guide-title-shadow: 0.35rem;
+		text-shadow: calc(var(--guide-title-shadow) * 0.86) var(--guide-title-shadow) 0 oklch(0.05 0.015 45 / 0.75);
+	}
+
+	.guide-header-seam {
+		display: block;
+		max-inline-size: 54ch;
+		block-size: 1px;
+		font-size: var(--text-body-lg);
+		margin-block-start: var(--spacing-lg);
+		background: var(--color-border);
+		transform-origin: left;
 	}
 
 	.guide-header p:last-child {
 		max-inline-size: 54ch;
+		margin-block-start: var(--spacing-lg);
 		color: var(--color-on-surface-muted);
+	}
+
+	@property --guide-title-shadow {
+		syntax: "<length>";
+		inherits: true;
+		initial-value: 0px;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.guide-header h1 {
+			animation:
+				guide-title-wipe 700ms steps(14, end) both,
+				guide-title-drop 240ms steps(3, end) 700ms both;
+		}
+
+		.guide-header-seam {
+			animation: guide-seam-draw 600ms cubic-bezier(0.16, 1, 0.3, 1) 500ms both;
+		}
+
+		.guide-header p:last-child {
+			animation: guide-lede-in 600ms cubic-bezier(0.16, 1, 0.3, 1) 800ms both;
+		}
+	}
+
+	@keyframes guide-title-wipe {
+		from { clip-path: inset(-0.5em 100% -0.5em 0); }
+		to { clip-path: inset(-0.5em -0.5em -0.5em 0); }
+	}
+
+	@keyframes guide-title-drop {
+		from { --guide-title-shadow: 0px; translate: 0.15rem 0.2rem; }
+	}
+
+	@keyframes guide-seam-draw {
+		from { transform: scaleX(0); }
+	}
+
+	@keyframes guide-lede-in {
+		from { opacity: 0; filter: blur(4px); translate: 0 0.5rem; }
 	}
 
 	.guide-start {

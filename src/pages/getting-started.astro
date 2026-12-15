@@ -81,6 +81,7 @@ const requestAccessEnabled = REQUESTS_PUBLIC_ENABLED;
 					<ul>
 						<li><a data-toc-link href="#response">Read the response</a></li>
 						<li><a data-toc-link href="#data-shape">Understand the data</a></li>
+						<li><a data-toc-link href="#item-images">Render item images</a></li>
 						<li><a data-toc-link href="#endpoints">Know the endpoints</a></li>
 						<li><a data-toc-link href="#list-filters">Filter the item list</a></li>
 						<li><a data-toc-link href="#errors">Handle errors</a></li>
@@ -226,7 +227,13 @@ export async function getItems() &#123;
     &#123;
       "gameId": 1,
       "name": "The Sad Onion",
-      "imageUrl": "https://.../sad_onion.png"
+      "imageUrl": "https://.../items.png",
+      "sprite": &#123;
+        "x": 100,
+        "y": 0,
+        "width": 50,
+        "height": 50
+      &#125;
     &#125;
   ],
   "total": 732,
@@ -313,7 +320,12 @@ export async function getItems() &#123;
 								<tr>
 									<td><code>imageUrl</code></td>
 									<td>string</td>
-									<td>Absolute URL; load images lazily</td>
+									<td>Absolute URL; standalone image when <code>sprite</code> is <code>null</code>, or a spritesheet when <code>sprite</code> is present</td>
+								</tr>
+								<tr>
+									<td><code>sprite</code></td>
+									<td>object or null</td>
+									<td><code>&#123; x, y, width, height &#125;</code> in pixels; <code>null</code> for standalone images</td>
 								</tr>
 								<tr>
 									<td><code>introducedInVersion</code></td>
@@ -337,6 +349,57 @@ export async function getItems() &#123;
   "gameVersion": "Repentance+",
   "lastSync": "2025-08-20T10:15:00Z",
   "items": 732
+&#125;</code></pre>
+					</figure>
+				</section>
+
+				<section id="item-images">
+					<h2>Render item images</h2>
+					<p>
+						Always check <code>sprite</code> before rendering an item image. When{" "}
+						<code>sprite</code> is <code>null</code>, <code>imageUrl</code> points to a
+						standalone image that you can render directly with{" "}
+						<code>&lt;img loading="lazy"&gt;</code>.
+					</p>
+					<p>
+						When <code>sprite</code> is present, <code>imageUrl</code> is a spritesheet
+						and <code>sprite</code> gives the pixel coordinates{" "}
+						(<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>).
+						Render a <code>width</code> &times; <code>height</code> box shifted by{" "}
+						<code>-x</code> and <code>-y</code> pixels, with{" "}
+						<code>background-repeat: no-repeat</code> and{" "}
+						<code>image-rendering: pixelated</code> to keep pixel art sharp. If your UI
+						uses a fixed icon box, scale the element with <code>transform: scale(...)</code>.
+					</p>
+
+					<figure class="guide-code">
+						<figcaption>
+							<span>Spritesheet rendering helper</span>
+							<span class="guide-code-hint">Scroll horizontally if needed</span>
+							<button type="button" class="guide-copy" data-copy-code aria-label="Copy spritesheet rendering helper">Copy</button>
+							<span class="guide-copy-status" data-copy-status aria-live="polite"></span>
+						</figcaption>
+						<pre tabindex="0" aria-label="Spritesheet rendering helper example"><code>type Sprite = &#123;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+&#125;;
+
+export function getSpriteStyle(imageUrl: string, sprite: Sprite, boxPx?: number) &#123;
+  const scale = boxPx
+    ? Math.min(boxPx / sprite.width, boxPx / sprite.height)
+    : 1;
+
+  return &#123;
+    width: `$&#123;sprite.width&#125;px`,
+    height: `$&#123;sprite.height&#125;px`,
+    backgroundImage: `url("$&#123;imageUrl&#125;")`,
+    backgroundPosition: `$&#123;-sprite.x&#125;px $&#123;-sprite.y&#125;px`,
+    backgroundRepeat: "no-repeat",
+    imageRendering: "pixelated",
+    transform: scale === 1 ? undefined : `scale($&#123;scale&#125;)`,
+  &#125;;
 &#125;</code></pre>
 					</figure>
 				</section>
@@ -639,7 +702,7 @@ export async function getItems() &#123;
 						<li><code>/v1</code> remains available until a new major version is announced.</li>
 						<li>New response fields are additive; do not fail on unknown fields.</li>
 						<li>Removing or renaming a field requires a major version.</li>
-						<li>Load item images lazily and treat <code>imageUrl</code> as an absolute URL.</li>
+						<li>Treat <code>imageUrl</code> as an absolute URL, load standalone images lazily, and check <code>sprite</code> before rendering in case the item uses a spritesheet.</li>
 					</ul>
 				</section>
 

@@ -1,3 +1,10 @@
+export type Sprite = {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+};
+
 export type Item = {
 	gameId: number;
 	name: string;
@@ -6,6 +13,7 @@ export type Item = {
 	type: string | null;
 	rechargeTime: string | null;
 	imageUrl: string;
+	sprite?: Sprite | null;
 	introducedInVersion: string | null;
 };
 
@@ -32,6 +40,15 @@ function isHttpsUrl(value: string): boolean {
 	}
 }
 
+function isSprite(sprite: Sprite | null | undefined): boolean {
+	return sprite === undefined
+		|| sprite === null
+		|| Number.isInteger(sprite.x) && sprite.x >= 0
+		&& Number.isInteger(sprite.y) && sprite.y >= 0
+		&& Number.isInteger(sprite.width) && sprite.width > 0
+		&& Number.isInteger(sprite.height) && sprite.height > 0;
+}
+
 function isItem(item: Item): boolean {
 	return item !== null
 		&& Number.isInteger(item.gameId)
@@ -42,6 +59,7 @@ function isItem(item: Item): boolean {
 		&& isNullableString(item.rechargeTime)
 		&& isString(item.imageUrl)
 		&& isHttpsUrl(item.imageUrl)
+		&& isSprite(item.sprite)
 		&& isNullableString(item.introducedInVersion);
 }
 

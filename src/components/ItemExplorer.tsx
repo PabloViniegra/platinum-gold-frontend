@@ -85,11 +85,33 @@ const ITEM_FIELDS = [
 	"description",
 ] as const satisfies ReadonlyArray<keyof Item>;
 
+const IMAGE_BOX_PX = 72;
+
+function ItemImage(item: Item, size: number) {
+	const sprite = item.sprite;
+	if (!sprite) {
+		return <img src={item.imageUrl} alt="" width={size} height={size} loading="lazy" decoding="async" />;
+	}
+	const scale = Math.min(IMAGE_BOX_PX / sprite.width, IMAGE_BOX_PX / sprite.height);
+	return (
+		<span
+			className="item-sprite"
+			style={{
+				width: sprite.width,
+				height: sprite.height,
+				backgroundImage: `url("${item.imageUrl}")`,
+				backgroundPosition: `${-sprite.x}px ${-sprite.y}px`,
+				transform: `scale(${scale})`,
+			}}
+		/>
+	);
+}
+
 function ItemCard(item: Item) {
 	return (
 		<>
 			<span className="item-image">
-				<img src={item.imageUrl} alt="" width={64} height={64} loading="lazy" decoding="async" />
+				{ItemImage(item, 64)}
 			</span>
 			<span className="item-card-name">{item.name}</span>
 		</>
@@ -111,7 +133,7 @@ function ItemDetail(item: Item) {
 		<>
 			<div className="item-detail-head">
 				<div className="item-image">
-					<img src={item.imageUrl} alt="" width={96} height={96} decoding="async" />
+					{ItemImage(item, 96)}
 				</div>
 				<h2 id="item-detail-title">{item.name}</h2>
 				<form method="dialog">

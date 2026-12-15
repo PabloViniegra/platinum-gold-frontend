@@ -335,6 +335,11 @@
 	image-rendering: pixelated;
 }
 
+.item-sprite {
+	background-repeat: no-repeat;
+	image-rendering: pixelated;
+}
+
 .item-card-name {
 	display: -webkit-box;
 	min-block-size: 2.75rem;

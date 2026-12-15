@@ -10,7 +10,7 @@
 ![Vercel](https://img.shields.io/badge/Vercel-000000?logo=vercel&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-3DA639?logo=open-source-initiative&logoColor=white)
 
-Documentation site for frontend developers integrating the [Platinum Gold API](https://tboi-api.pabloviniegra.dev/). The site explains authentication, endpoints, errors, caching, and safe API-key handling. `/items` includes a live server-proxied request example.
+Documentation site for frontend developers integrating the [Platinum Gold API](https://d2npu4a4ft5j0w.cloudfront.net/). The site explains authentication, endpoints, errors, caching, and safe API-key handling. `/items` includes a live server-proxied request example.
 
 ## Table of contents
 
@@ -73,10 +73,10 @@ src/
 
 ## API
 
-Base URL: `https://tboi-api.pabloviniegra.dev/`
+Base URL: `https://d2npu4a4ft5j0w.cloudfront.net/`
 
-- Interactive reference: [`/docs`](https://tboi-api.pabloviniegra.dev/docs) (Swagger UI)
-- OpenAPI schema: [`/openapi.json`](https://tboi-api.pabloviniegra.dev/openapi.json)
+- Interactive reference: [`/docs`](https://d2npu4a4ft5j0w.cloudfront.net/docs) (Swagger UI)
+- OpenAPI schema: [`/openapi.json`](https://d2npu4a4ft5j0w.cloudfront.net/openapi.json)
 
 The API is a read-only REST catalog of Binding of Isaac items. Every `/v1/...` call requires an `X-API-Key` header with the `api:access` scope; missing or invalid keys return `401`, keys without the scope return `403`.
 

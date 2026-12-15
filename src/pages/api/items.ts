@@ -7,7 +7,7 @@ import { proxyErrorMessage, proxyStatusForUpstream } from "../../lib/proxy-error
 
 export const prerender = false;
 
-const API_ITEMS_URL = "https://tboi-api.pabloviniegra.dev/v1/items";
+const API_ITEMS_URL = "https://d2npu4a4ft5j0w.cloudfront.net/v1/items";
 
 function errorResponse(message: string, status: number, requestId: string): Response {
 	return Response.json(

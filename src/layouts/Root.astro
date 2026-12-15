@@ -111,8 +111,8 @@ const isSpanish = language === "es";
 				<details class="site-nav-reference">
 					<summary>{isSpanish ? "Referencia" : "Reference"}</summary>
 					<div class="site-nav-reference-menu">
-						<a href="https://tboi-api.pabloviniegra.dev/docs">{isSpanish ? "Referencia del API" : "API reference"}</a>
-						<a href="https://tboi-api.pabloviniegra.dev/openapi.json">OpenAPI</a>
+						<a href="https://d2npu4a4ft5j0w.cloudfront.net/docs">{isSpanish ? "Referencia del API" : "API reference"}</a>
+						<a href="https://d2npu4a4ft5j0w.cloudfront.net/openapi.json">OpenAPI</a>
 					</div>
 				</details>
 				{!isAdminPage && REQUESTS_PUBLIC_ENABLED && <ApiKeyRequestDialog client:idle placement="nav" legalLanguage={language} />}
@@ -158,7 +158,7 @@ const isSpanish = language === "es";
 						<a href="/">Platinum Gold</a>
 						<a href="/getting-started">{isSpanish ? "Guía de integración" : "Integration guide"}</a>
 						<a href="/items">{isSpanish ? "Ejemplo en vivo" : "Live example"}</a>
-						<a href="https://tboi-api.pabloviniegra.dev/docs">{isSpanish ? "Referencia del API" : "API reference"}</a>
+						<a href="https://d2npu4a4ft5j0w.cloudfront.net/docs">{isSpanish ? "Referencia del API" : "API reference"}</a>
 					</nav>
 					<nav class="site-footer-links" aria-label={isSpanish ? "Información legal" : "Legal information"}>
 						<a href={isSpanish ? "/es/privacy" : "/privacy"}>{isSpanish ? "Aviso de privacidad (borrador)" : "Privacy notice (draft)"}</a>
